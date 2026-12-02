@@ -11,6 +11,7 @@ export async function api<T = unknown>(
   path: string,
   { body, headers, ...init }: Omit<RequestInit, 'body'> & { body?: unknown } = {}
 ): Promise<T> {
+  if (!BASE_URL) throw new Error('Defina EXPO_PUBLIC_API_URL no .env do app (veja backend/README.md).');
   const token = await getClerkInstance().session?.getToken();
   const res = await fetch(`${BASE_URL}${path}`, {
     ...init,

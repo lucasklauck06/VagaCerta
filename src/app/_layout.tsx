@@ -10,7 +10,11 @@ import { hasOnboarded, shouldRemember } from '@/lib/onboarding';
 
 SplashScreen.preventAutoHideAsync();
 
-const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY!;
+const publishableKey: string =
+  process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ??
+  (() => {
+    throw new Error('Defina EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY no .env do app (veja .env.example).');
+  })();
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();

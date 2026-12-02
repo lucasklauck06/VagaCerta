@@ -38,7 +38,8 @@ export default function SignUpScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [accepted, setAccepted] = useState(true);
+  // Consentimento precisa ser ativo (LGPD): começa desmarcado.
+  const [accepted, setAccepted] = useState(false);
   const [code, setCode] = useState('');
   const [needsCode, setNeedsCode] = useState(false);
   const [error, setError] = useState('');

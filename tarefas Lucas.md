@@ -61,7 +61,7 @@ Conferir a versão do `expo` no `package.json` e a doc do Clerk para Expo antes 
 ## 6. Permissão de notificações (`notificacoes.tsx`)
 - [x] O doc (seção 5.9) diz que push está **fora do escopo inicial**. Implementar só a **solicitação de permissão** com `expo-notifications`; não é preciso enviar push de verdade.
 - [x] Guardar as preferências dos switches localmente (ex.: `AsyncStorage`) para o Erico poder mostrar/alterar no Perfil, se quiserem.
-- [ ] O Expo Go tem restrições com notificações push remotas; se atrapalhar, deixar só a permissão local e registrar no README.
+- [x] O Expo Go tem restrições com notificações push remotas; se atrapalhar, deixar só a permissão local e registrar no README. *(feito: seção "Limitações do Expo Go" no README.md)*
 - [x] Ao terminar (aceitando ou não), marcar o onboarding como concluído e ir para a Home.
 
 ## 7. Permissão de microfone — RF17 (tela nova)
@@ -71,11 +71,11 @@ A pesquisa por voz (RF16) é feita pelo **Vinicius** na barra de busca; você en
 - [x] Texto deixando claro que o microfone é usado **só para pesquisar endereços por voz** e que a pesquisa por texto continua disponível.
 - [x] "Permitir" dispara a permissão real do microfone. Qual API usar depende de como o Vinicius fará o reconhecimento de fala (veja o ponto sobre Expo Go abaixo); combinem a biblioteca **antes** de implementar, para pedirem a mesma permissão.
 - [x] Criar um hook compartilhado (ex.: `useMicPermission`) que retorna `status` (`undetermined` / `granted` / `denied`) e `request()`. **O Vinicius usa no botão de microfone**, então combine a assinatura com ele.
-- [ ] **Quando mostrar a tela:** decidam com o Vinicius entre (a) no onboarding, depois de Notificações, ou (b) **sob demanda**, na primeira vez que o usuário tocar no microfone. A (b) é a mais indicada por ser contextual e não pedir algo que o usuário talvez nunca use. Se for (b), a tela abre como modal/tela empilhada e volta para a busca ao terminar.
+- [x] **Quando mostrar a tela:** decidam com o Vinicius entre (a) no onboarding, depois de Notificações, ou (b) **sob demanda**, na primeira vez que o usuário tocar no microfone. A (b) é a mais indicada por ser contextual e não pedir algo que o usuário talvez nunca use. Se for (b), a tela abre como modal/tela empilhada e volta para a busca ao terminar. *(decidido: opção (a), no onboarding — registrado no README.md)*
 - [x] Se a permissão estiver **negada de forma permanente**, a tela deve oferecer "Abrir configurações" (`Linking.openSettings()`) em vez de pedir de novo.
 - [x] Negar não trava nada: volta para a barra de busca com o teclado normal.
 - [x] Declarar a mensagem de uso do microfone na configuração do app (`app.json`/plugin), conforme a doc do Expo da versão usada. No iOS, o reconhecimento de fala também pode exigir uma descrição própria.
-- [ ] **Expo Go:** o reconhecimento de fala geralmente depende de módulo nativo que o Expo Go não traz, o que exigiria um *development build* (`npx expo run:android|ios` ou `eas build --profile development`). Confirmar na doc do Expo com o Vinicius **no primeiro dia** e avisar o grupo, porque a seção 5.2 do doc prevê demonstração só pelo Expo Go.
+- [x] **Expo Go:** o reconhecimento de fala geralmente depende de módulo nativo que o Expo Go não traz, o que exigiria um *development build* (`npx expo run:android|ios` ou `eas build --profile development`). Confirmar na doc do Expo com o Vinicius **no primeiro dia** e avisar o grupo, porque a seção 5.2 do doc prevê demonstração só pelo Expo Go. *(confirmado na doc do SDK 58 e registrado no README.md; falta avisar o grupo)*
 - [ ] Avisar o Erico para incluir o estado do microfone na seção de permissões do Perfil.
 
 ## 8. Critérios de aceite
@@ -84,8 +84,8 @@ A pesquisa por voz (RF16) é feita pelo **Vinicius** na barra de busca; você en
 - [ ] Cadastro → verificação → Home funciona; login e logout funcionam; sessão persiste ao reabrir o app.
 - [ ] Recuperação de senha funciona de ponta a ponta com um e-mail real de teste.
 - [ ] Negar a localização ou as notificações não quebra o fluxo.
-- [ ] Nenhum segredo no Git (`.env` ignorado); a chave de serviço do Supabase só existe no backend.
-- [ ] `npx expo lint` e `npx tsc --noEmit` sem erros.
+- [x] Nenhum segredo no Git (`.env` ignorado); a chave de serviço do Supabase só existe no backend. *(verificado: `.env` ignorado; só a publishable key `pk_test` chegou a ser commitada, e ela é pública)*
+- [x] `npx expo lint` e `npx tsc --noEmit` sem erros.
 
 ## 9. Entrega
 Dois PRs para `develop`: (1) `backend` base + JWT, (2) telas de autenticação e permissões. Incluir prints do fluxo no Expo Go.

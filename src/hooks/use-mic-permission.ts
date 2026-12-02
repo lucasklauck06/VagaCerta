@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 export type MicStatus = 'undetermined' | 'granted' | 'denied';
 
-type Perm = { granted: boolean; canAskAgain: boolean };
+type Perm = { status: MicStatus; canAskAgain: boolean };
 
 /**
  * Permissão do microfone.
@@ -24,6 +24,5 @@ export function useMicPermission() {
     return result.granted;
   }, []);
 
-  const status: MicStatus = perm?.granted ? 'granted' : perm && !perm.canAskAgain ? 'denied' : 'undetermined';
-  return { status, canAskAgain: perm?.canAskAgain ?? true, request };
+  return { status: perm?.status ?? 'undetermined', canAskAgain: perm?.canAskAgain ?? true, request };
 }

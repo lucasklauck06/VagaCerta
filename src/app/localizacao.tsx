@@ -34,7 +34,7 @@ export default function LocationPermissionScreen() {
     try {
       await Location.requestForegroundPermissionsAsync();
     } finally {
-      router.push('/notificacoes');
+      router.replace('/notificacoes');
     }
   };
   const close = () => router.replace('/notificacoes');
