@@ -1,18 +1,80 @@
-import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Brand } from '@/constants/theme';
+import { errorMessage } from '@/lib/clerk-error';
+import { hasOnboarded, setRemember as saveRemember } from '@/lib/onboarding';
+import { useAuth, useSignIn, useSSO } from '@clerk/expo';
+import { Image } from 'expo-image';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
+  const [code, setCode] = useState('');
+  const [needsCode, setNeedsCode] = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const { isSignedIn } = useAuth();
+  const { signIn } = useSignIn();
+  const { startSSOFlow } = useSSO();
+  const { reset } = useLocalSearchParams<{ reset?: string }>();
+
+  // Roda uma ação do Clerk com loading + mensagem de erro amigável.
+  const run = async (action: () => Promise<void>) => {
+    setError('');
+    setLoading(true);
+    saveRemember(remember);
+    try {
+      await action();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Após o login, o _layout troca de tela sozinho (Stack.Protected).
+  const finish = async () => {
+    if (signIn.status !== 'complete') throw new Error(`Login incompleto (${signIn.status}).`);
+    const { error } = await signIn.finalize();
+    if (error) throw error;
+  };
+
+  const signInWithPassword = () =>
+    run(async () => {
+      if (!email || !password) throw new Error('Preencha e-mail e senha.');
+      const { error } = await signIn.password({ identifier: email.trim(), password });
+      if (error) throw error;
+      // Aparelho novo (device trust) ou 2FA: Clerk pede código enviado ao e-mail.
+      if (signIn.status === 'needs_client_trust' || signIn.status === 'needs_second_factor') {
+        const { error } = await signIn.mfa.sendEmailCode();
+        if (error) throw error;
+        setNeedsCode(true);
+        return;
+      }
+      await finish();
+    });
+
+  const verifyCode = () =>
+    run(async () => {
+      const { error } = await signIn.mfa.verifyEmailCode({ code: code.trim() });
+      if (error) throw error;
+      await finish();
+    });
+
+  const signInWithProvider = (strategy: 'oauth_google' | 'oauth_apple') =>
+    run(async () => {
+      const { createdSessionId, setActive } = await startSSOFlow({ strategy });
+      if (createdSessionId) await setActive?.({ session: createdSessionId });
+    });
+
+  // Já logado (login ou app reaberto): sai do login para a tela certa.
+  if (isSignedIn) return <Redirect href={hasOnboarded() ? '/home' : '/localizacao'} />;
 
   return (
     <View style={styles.screen}>
@@ -63,6 +125,17 @@ export default function LoginScreen() {
               autoComplete="password"
               secure
             />
+            {needsCode && (
+              <Input
+                label="Código enviado ao seu e-mail"
+                icon={{ ios: 'number', android: 'pin', web: 'pin' }}
+                placeholder="000000"
+                value={code}
+                onChangeText={setCode}
+                keyboardType="number-pad"
+                autoComplete="one-time-code"
+              />
+            )}
 
             <View style={styles.row}>
               <Checkbox label="Lembrar de mim" checked={remember} onChange={setRemember} />
@@ -71,7 +144,17 @@ export default function LoginScreen() {
               </Pressable>
             </View>
 
-            <Button title="Entrar" onPress={() => router.replace('/localizacao')} />
+            {reset === '1' && !error && (
+              <Text style={styles.success}>Senha redefinida! Entre com a nova senha.</Text>
+            )}
+            {!!error && <Text style={styles.error}>{error}</Text>}
+
+            <Button
+              title={loading ? 'Entrando...' : needsCode ? 'Confirmar código' : 'Entrar'}
+              disabled={loading}
+              style={loading && { opacity: 0.6 }}
+              onPress={needsCode ? verifyCode : signInWithPassword}
+            />
           </View>
 
           <View style={styles.divider}>
@@ -80,12 +163,24 @@ export default function LoginScreen() {
             <View style={styles.line} />
           </View>
 
-          <Pressable
-            style={({ pressed }) => [styles.googleButton, pressed && { opacity: 0.85 }]}
-            accessibilityRole="button">
-            <Text style={styles.googleG}>G</Text>
-            <Text style={styles.googleText}>Entrar com Google</Text>
-          </Pressable>
+          <View style={styles.social}>
+            <Pressable
+              style={({ pressed }) => [styles.googleButton, pressed && { opacity: 0.85 }]}
+              disabled={loading}
+              onPress={() => signInWithProvider('oauth_google')}
+              accessibilityRole="button">
+              <Image source={require('@/assets/images/google.svg')} style={styles.socialIcon} />
+              <Text style={styles.googleText}>Entrar com Google</Text>
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [styles.googleButton, pressed && { opacity: 0.85 }]}
+              disabled={loading}
+              onPress={() => signInWithProvider('oauth_apple')}
+              accessibilityRole="button">
+              <Image source={require('@/assets/images/apple.svg')} style={styles.socialIcon} />
+              <Text style={styles.googleText}>Entrar com Apple</Text>
+            </Pressable>
+          </View>
 
           <View style={styles.footer}>
             <Text style={styles.footerText}>
@@ -192,6 +287,19 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: Brand.textMuted,
   },
+  error: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Brand.danger,
+  },
+  success: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Brand.success,
+  },
+  social: {
+    gap: 12,
+  },
   googleButton: {
     height: 56,
     borderRadius: 16,
@@ -203,10 +311,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 12,
   },
-  googleG: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#4285F4',
+  socialIcon: {
+    width: 20,
+    height: 20,
   },
   googleText: {
     fontSize: 16,
