@@ -23,6 +23,8 @@ export async function api<T = unknown>(
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   const data = res.status === 204 ? null : await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data?.error ?? `Erro ${res.status} em ${path}`);
+  if (!res.ok) {
+    throw Object.assign(new Error(data?.error ?? `Erro ${res.status} em ${path}`), { status: res.status });
+  }
   return data as T;
 }

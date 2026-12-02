@@ -1,14 +1,24 @@
 import { useSyncExternalStore } from 'react';
 import { useColorScheme as useRNColorScheme } from 'react-native';
 
-const noop = () => () => {};
+const noopSubscribe = () => () => {};
 
 /**
- * To support static rendering, this value needs to be re-calculated on the client side for web.
- * Server/hydration snapshot is false, client snapshot is true (no setState in an effect).
+ * To support static rendering, this value needs to be re-calculated on the client side for web
  */
 export function useColorScheme() {
-  const hasHydrated = useSyncExternalStore(noop, () => true, () => false);
+  // false no render estático (servidor), true no cliente, sem setState dentro de effect
+  const hasHydrated = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false
+  );
+
   const colorScheme = useRNColorScheme();
-  return hasHydrated ? colorScheme : 'light';
+
+  if (hasHydrated) {
+    return colorScheme;
+  }
+
+  return 'light';
 }
