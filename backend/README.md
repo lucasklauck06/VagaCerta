@@ -70,6 +70,7 @@ Rodar no **SQL Editor** do Supabase, nesta ordem (todos podem ser rodados de nov
 1. `sql/001_parkings.sql` — PostGIS, tabela `parkings` (+ índice GIST), RLS só de leitura, Realtime e a função `nearby_parkings`.
 2. `sql/001_parkings_seed.sql` — 18 estacionamentos fictícios na região da Av. Paulista (SP), com lotados e com poucas vagas.
 3. `sql/002_parking_hours.sql` — horários e bucket de imagens (Vitor).
+4. `sql/003_favorites.sql` — tabela `favorites` e função `favorite_parkings` (Erico).
 
 Conferir em **Database → Publications → supabase_realtime** se a tabela `parkings` aparece (o script 001 já a adiciona).
 
@@ -94,3 +95,20 @@ Com `SIMULATE_SPOTS=true` no `.env`, o backend altera `free_spots` de 4 estacion
 
 ## Variáveis do app (`.env` na raiz)
 Ver `.env.example` da raiz. O app usa só a chave **publishable** do Supabase (para o Realtime); a secret nunca vai para o app.
+
+
+## Favoritos — `/favorites` (Erico)
+Todas protegidas (`requireAuth`); o usuário vem sempre de `req.userId` (token), nunca do corpo ou da URL.
+
+| Rota | O que faz |
+|---|---|
+| `GET /favorites?lat=&lng=` | Lista os favoritos do usuário (mesmos campos do card da Home). `lat`/`lng` opcionais, sem eles `distanceM` é `null`. |
+| `GET /favorites/ids` | Só os ids favoritos, para pintar o coração dos cards. |
+| `POST /favorites/:parkingId` | Adiciona. Idempotente (`204`). `404` se o estacionamento não existe. |
+| `DELETE /favorites/:parkingId` | Remove. Idempotente (`204`). |
+
+`parkingId` que não for UUID responde `400`; sem token, `401`.
+
+**Decisão sobre RLS:** a tabela `favorites` tem RLS **ativada e sem nenhuma política**, então a chave publishable (anon) usada pelo app não lê nem escreve nada. O backend usa a chave secreta (que ignora a RLS), então o isolamento entre usuários é feito **no código**: toda query filtra por `user_id = req.userId`, e o `DELETE` só atinge linhas do próprio usuário. A RLS com o JWT do Clerk de ponta a ponta exigiria configurar a integração Clerk ↔ Supabase; não foi feita para manter a arquitetura única (app → backend → banco).
+
+**Teste de isolamento (2 contas):** com o token da conta A, `POST /favorites/<id>`; com o token da conta B, `GET /favorites/ids` não deve listar o id, e `DELETE /favorites/<id>` não deve removê-lo da conta A (conferir de novo com A).
