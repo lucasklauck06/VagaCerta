@@ -1,56 +1,37 @@
-# Welcome to your Expo app 👋
+# VagaCerta
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+App Expo (SDK 58) + backend Node/Express. O backend tem o próprio guia em [backend/README.md](backend/README.md).
 
-## Get started
+## Como rodar o app
 
-1. Install dependencies
-
-   ```bash
-   npm install
+1. `npm install`
+2. Copie `.env.example` para `.env` e preencha:
    ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
+   EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=   # Clerk: API Keys (pk_test_...)
+   EXPO_PUBLIC_API_URL=                 # http://IP-DO-PC-NA-WIFI:3000 (não use localhost no celular)
    ```
+3. `npx expo start` e abra no Expo Go.
 
-In the output, you'll find options to open the app in a
+Antes de abrir PR: `npx expo lint` e `npx tsc --noEmit` sem erros.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Fluxo de entrada
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+Login / Criar conta / Esqueci senha → (1ª vez no aparelho) Localização → Notificações → Microfone → Home.
+Negar qualquer permissão não trava o fluxo. A flag "já viu o onboarding" fica salva só no aparelho (`src/lib/onboarding.ts`).
 
-## Get a fresh project
+Decisão do grupo: a tela de **Microfone** fica no onboarding, depois de Notificações. Na busca, use o hook antes de gravar:
 
-When you're ready, run:
-
-```bash
-npm run reset-project
+```ts
+const { status, canAskAgain, request } = useMicPermission(); // status: 'undetermined' | 'granted' | 'denied'
+if (status !== 'granted') {
+  // negada de vez (canAskAgain === false): Linking.openSettings(); senão: await request()
+  // sem permissão, a busca por texto continua normal
+}
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Limitações do Expo Go
 
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- **Notificações:** pedir a permissão e notificações **locais** funcionam no Expo Go. **Push remoto não funciona** no Expo Go (no Android desde o SDK 53) e exige *development build*. Como push está fora do escopo inicial (seção 5.9), o app só pede a permissão e guarda as preferências dos switches localmente (`getNotificationPrefs` / `setNotificationPrefs`). No Android 13+ o aviso do sistema só aparece depois que existe um canal de notificação; a tela já cria o canal `default`.
+- **Microfone:** a permissão (`expo-audio`, `requestRecordingPermissionsAsync`) funciona no Expo Go. Os textos de uso definidos no `app.json` (`microphonePermission`, `locationWhenInUsePermission`) só aparecem em build nativo; no Expo Go aparece o texto do próprio Expo Go.
+- **Pesquisa por voz (RF16):** o Expo não tem módulo próprio de reconhecimento de fala (`expo-speech` é só texto→voz). Bibliotecas de fala→texto usam módulo nativo que o Expo Go não traz, então exigem *development build* (`npx expo run:ios|android` ou `eas build --profile development`). Se a demonstração precisar ser só no Expo Go, a busca por voz fica de fora ou precisa de outra abordagem (ex.: gravar com `expo-audio` e transcrever no backend).
+- **Login com Google/Apple:** usa o fluxo OAuth pelo navegador (`useSSO`), que funciona no Expo Go.

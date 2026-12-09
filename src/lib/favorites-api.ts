@@ -1,3 +1,4 @@
+import { api } from '@/lib/api';
 import { getNearbyParkings, SEED_CENTER, type LatLng, type ParkingSummary } from '@/lib/parking-api';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
@@ -5,12 +6,8 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL;
 // Sem EXPO_PUBLIC_API_URL os favoritos ficam só em memória, para as telas funcionarem antes do backend.
 const mockIds = new Set<string>();
 
-// ponytail: fetch direto sem token; trocar por `api` de '@/lib/api' (Lucas) quando entrar na develop.
-async function call<T>(path: string, method = 'GET'): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, { method });
-  if (!res.ok) throw new Error(`Erro ${res.status}`);
-  return (res.status === 204 ? null : await res.json()) as T;
-}
+// Chamadas autenticadas via `api` (anexa o token do Clerk; /favorites exige requireAuth).
+const call = <T,>(path: string, method = 'GET') => api<T>(path, { method });
 
 export async function getFavoriteIds(): Promise<string[]> {
   if (!API_URL) return [...mockIds];

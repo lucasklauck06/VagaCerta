@@ -1,3 +1,4 @@
+import { api } from '@/lib/api';
 import type { ParkingStatus } from '@/lib/parking-status';
 
 export type { ParkingStatus };
@@ -80,7 +81,7 @@ function haversineM(a: LatLng, b: LatLng) {
   return Math.round(2 * 6371000 * Math.asin(Math.sqrt(h)));
 }
 
-// ponytail: fetch direto sem token; trocar por `api` de '@/lib/api' (Lucas) quando entrar na develop.
+// Chamadas autenticadas via `api` (anexa o token do Clerk; /parkings exige requireAuth).
 // Sem EXPO_PUBLIC_API_URL usa o mock, para a tela funcionar antes do backend.
 export async function getNearbyParkings(pos: LatLng, radius?: number): Promise<ParkingSummary[]> {
   if (!API_URL) {
@@ -89,16 +90,17 @@ export async function getNearbyParkings(pos: LatLng, radius?: number): Promise<P
       .sort((a, b) => a.distanceM - b.distanceM);
   }
   const qs = `?lat=${pos.lat}&lng=${pos.lng}${radius === undefined ? '' : `&radius=${radius}`}`;
-  const res = await fetch(`${API_URL}/parkings${qs}`);
-  if (!res.ok) throw new Error(`Erro ${res.status}`);
-  return res.json();
+  return api<ParkingSummary[]>(`/parkings${qs}`);
 }
 
 export async function getParking(id: string, pos?: LatLng): Promise<ParkingDetail | null> {
   if (!API_URL) return { ...MOCK, id };
   const qs = pos ? `?lat=${pos.lat}&lng=${pos.lng}` : '';
-  const res = await fetch(`${API_URL}/parkings/${id}${qs}`);
-  if (res.status === 404 || res.status === 400) return null;
-  if (!res.ok) throw new Error(`Erro ${res.status}`);
-  return res.json();
+  try {
+    return await api<ParkingDetail>(`/parkings/${id}${qs}`);
+  } catch (e) {
+    const status = (e as { status?: number }).status;
+    if (status === 404 || status === 400) return null;
+    throw e;
+  }
 }
