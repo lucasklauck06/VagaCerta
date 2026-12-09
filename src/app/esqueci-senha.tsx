@@ -51,14 +51,21 @@ export default function ForgotPasswordScreen() {
       setStep('reset');
     });
 
-  // Passo 2: confere o código e grava a nova senha. Não chamamos finalize(): o usuário volta ao login.
+  // Passo 2: confere o código, grava a nova senha e já entra.
+  // submitPassword() cria a sessão no aparelho; sem finalize() ela fica pendurada e o
+  // próximo login falha com "session_exists" (já logado). Outras sessões caem por segurança.
   const resetPassword = () =>
     run(async () => {
       const verified = await signIn.resetPasswordEmailCode.verifyCode({ code: code.trim() });
       if (verified.error) throw verified.error;
-      const done = await signIn.resetPasswordEmailCode.submitPassword({ password });
+      const done = await signIn.resetPasswordEmailCode.submitPassword({
+        password,
+        signOutOfOtherSessions: true,
+      });
       if (done.error) throw done.error;
-      router.replace({ pathname: '/', params: { reset: '1' } });
+      const finalized = await signIn.finalize();
+      if (finalized.error) throw finalized.error;
+      // O _layout (Stack.Protected) leva para o onboarding ou a Home.
     });
 
   return (
