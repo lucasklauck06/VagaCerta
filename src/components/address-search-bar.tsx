@@ -1,8 +1,10 @@
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Keyboard,
+  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -11,15 +13,11 @@ import {
 } from 'react-native';
 
 import { Brand } from '@/constants/theme';
+import { useVoiceSearch } from '@/hooks/use-voice-search';
 import { searchAddressSuggestions, type GeocodeSuggestion } from '@/lib/parking-api';
 
 const DEBOUNCE_MS = 500;
 const MIN_CHARS = 3;
-
-export type SearchBarVoiceHelpers = {
-  /** Atualiza o texto da barra; `triggerSearch = true` dispara a busca Nominatim imediatamente. */
-  setSearchText: (text: string, triggerSearch: boolean) => void;
-};
 
 type AddressSearchBarProps = {
   activeDestination: GeocodeSuggestion | null;
@@ -27,8 +25,6 @@ type AddressSearchBarProps = {
   onClearDestination: () => void;
   activeFilterCount: number;
   onOpenFilters: () => void;
-  renderVoiceButton?: (helpers: SearchBarVoiceHelpers) => ReactNode;
-  voiceBanner?: ReactNode;
 };
 
 type SearchState =
@@ -49,14 +45,17 @@ function splitLabel(fullLabel: string): { primary: string; secondary: string } {
   };
 }
 
+const openSystemSettings = () =>
+  Linking.openSettings().catch(() =>
+    Alert.alert('Não foi possível abrir', 'Abra as configurações do sistema manualmente.'),
+  );
+
 export function AddressSearchBar({
   activeDestination,
   onSelectSuggestion,
   onClearDestination,
   activeFilterCount,
   onOpenFilters,
-  renderVoiceButton,
-  voiceBanner,
 }: AddressSearchBarProps) {
   const [query, setQuery] = useState('');
   const [debouncedTarget, setDebouncedTarget] = useState<string | null>(null);
@@ -76,11 +75,13 @@ export function AddressSearchBar({
     if (immediate) setImmediateSeq((n) => n + 1);
   }, []);
 
-  const setSearchText = useCallback(
-    (text: string, triggerSearch: boolean) => {
-      if (triggerSearch) {
+  const handleVoiceTranscript = useCallback(
+    (text: string, isFinal: boolean) => {
+      if (isFinal) {
+        // Dispara exatamente o mesmo fluxo de busca por texto (Nominatim).
         handleChangeText(text, true);
       } else {
+        // Texto parcial na barra enquanto a pessoa fala, sem consultar a cada sílaba.
         setQuery(text);
         setDebouncedTarget(null);
         setSearchState({ status: 'idle' });
@@ -88,6 +89,10 @@ export function AddressSearchBar({
     },
     [handleChangeText],
   );
+
+  const { listening, feedback, toggleListening, cancelListening, dismissFeedback } = useVoiceSearch({
+    onTranscript: handleVoiceTranscript,
+  });
 
   useEffect(() => {
     if (!debouncedTarget) return;
@@ -114,6 +119,7 @@ export function AddressSearchBar({
   }, [debouncedTarget, immediateSeq]);
 
   const handleClearInput = () => {
+    if (listening) cancelListening();
     setQuery('');
     setDebouncedTarget(null);
     setSearchState({ status: 'idle' });
@@ -141,17 +147,20 @@ export function AddressSearchBar({
   return (
     <View style={styles.wrapper}>
       <View style={styles.row}>
-        <View style={styles.searchBox}>
+        <View style={[styles.searchBox, listening && styles.searchBoxListening]}>
           <SymbolView
             name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
             size={18}
-            tintColor={Brand.textSecondary}
+            tintColor={listening ? Brand.primary : Brand.textSecondary}
           />
           <TextInput
             value={query}
-            onChangeText={(t) => handleChangeText(t, false)}
-            placeholder="Buscar endereço ou bairro…"
-            placeholderTextColor={Brand.textMuted}
+            onChangeText={(t) => {
+              if (feedback) dismissFeedback();
+              handleChangeText(t, false);
+            }}
+            placeholder={listening ? 'Fale o endereço…' : 'Buscar endereço ou bairro…'}
+            placeholderTextColor={listening ? Brand.primary : Brand.textMuted}
             style={styles.input}
             returnKeyType="search"
             autoCorrect={false}
@@ -171,11 +180,30 @@ export function AddressSearchBar({
               />
             </Pressable>
           )}
-          {renderVoiceButton?.({ setSearchText })}
+          <Pressable
+            onPress={toggleListening}
+            hitSlop={8}
+            style={[styles.micBtn, listening && styles.micBtnActive]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: listening }}
+            accessibilityLabel={
+              listening ? 'Parar pesquisa por voz' : 'Pesquisar endereço por voz'
+            }>
+            <SymbolView
+              name={
+                listening
+                  ? { ios: 'waveform', android: 'graphic_eq', web: 'graphic_eq' }
+                  : { ios: 'mic', android: 'mic', web: 'mic' }
+              }
+              size={18}
+              tintColor={listening ? Brand.white : Brand.primary}
+            />
+          </Pressable>
         </View>
 
         <Pressable
           onPress={() => {
+            if (listening) cancelListening();
             Keyboard.dismiss();
             onOpenFilters();
           }}
@@ -203,7 +231,48 @@ export function AddressSearchBar({
         </Pressable>
       </View>
 
-      {voiceBanner}
+      {listening && (
+        <View style={styles.listeningBanner} accessibilityLiveRegion="polite">
+          <View style={styles.listeningDot} />
+          <Text style={styles.listeningText}>Ouvindo… Fale o endereço</Text>
+          <Pressable
+            onPress={cancelListening}
+            hitSlop={8}
+            style={styles.cancelVoiceBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Cancelar pesquisa por voz">
+            <Text style={styles.cancelVoiceText}>Cancelar</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {!listening && feedback && (
+        <View style={styles.feedbackBanner} accessibilityLiveRegion="polite">
+          <Text style={styles.feedbackText}>{feedback.message}</Text>
+          <View style={styles.feedbackActions}>
+            {feedback.showSettingsAction && (
+              <Pressable
+                onPress={openSystemSettings}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Abrir configurações do sistema">
+                <Text style={styles.feedbackLink}>Configurações</Text>
+              </Pressable>
+            )}
+            <Pressable
+              onPress={dismissFeedback}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Fechar aviso">
+              <SymbolView
+                name={{ ios: 'xmark', android: 'close', web: 'close' }}
+                size={14}
+                tintColor={Brand.textSecondary}
+              />
+            </Pressable>
+          </View>
+        </View>
+      )}
 
       {activeDestination && destinationShort && (
         <View style={styles.destChip}>
@@ -300,8 +369,13 @@ const styles = StyleSheet.create({
     borderColor: Brand.border,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    gap: 8,
+    paddingLeft: 12,
+    paddingRight: 6,
+    gap: 6,
+  },
+  searchBoxListening: {
+    borderColor: Brand.primary,
+    backgroundColor: '#F8FBFF',
   },
   input: {
     flex: 1,
@@ -314,6 +388,17 @@ const styles = StyleSheet.create({
     height: 28,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  micBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: Brand.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  micBtnActive: {
+    backgroundColor: Brand.danger,
   },
   filterBtn: {
     width: 46,
@@ -345,6 +430,69 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { fontSize: 11, fontWeight: '800', color: Brand.white },
+  listeningBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: Brand.primaryLight,
+    borderWidth: 1,
+    borderColor: '#CFE0FC',
+  },
+  listeningDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: Brand.danger,
+  },
+  listeningText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: Brand.primary,
+  },
+  cancelVoiceBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: Brand.white,
+  },
+  cancelVoiceText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Brand.danger,
+  },
+  feedbackBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: Brand.warningLight,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  feedbackText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '600',
+    color: '#92400E',
+  },
+  feedbackActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  feedbackLink: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Brand.primary,
+  },
   destChip: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -29,6 +29,14 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 120
         }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "O VagaCerta usa o microfone apenas para você pesquisar endereços por voz.",
+          "speechRecognitionPermission": "O VagaCerta usa o reconhecimento de fala apenas para converter o endereço falado em texto na busca.",
+          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
+        }
       ]
     ],
     "experiments": {
