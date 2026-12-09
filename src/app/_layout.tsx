@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { SplashOverlay } from '@/components/splash-overlay';
+import { FavoritesProvider, useFavorites } from '@/hooks/use-favorites';
 import { hasOnboarded, shouldRemember } from '@/lib/onboarding';
 
 SplashScreen.preventAutoHideAsync();
@@ -21,8 +22,10 @@ export default function RootLayout() {
   return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <SplashOverlay />
-        <RootStack />
+        <FavoritesProvider>
+          <SplashOverlay />
+          <RootStack />
+        </FavoritesProvider>
       </ThemeProvider>
     </ClerkProvider>
   );
@@ -30,6 +33,7 @@ export default function RootLayout() {
 
 function RootStack() {
   const { isLoaded, isSignedIn, signOut } = useAuth();
+  const { reload, reset } = useFavorites();
 
   // Só na abertura do app: sem "Lembrar de mim", encerra a sessão salva.
   const checked = useRef(false);
@@ -38,6 +42,13 @@ function RootStack() {
     checked.current = true;
     if (isSignedIn && !shouldRemember()) signOut();
   }, [isLoaded, isSignedIn, signOut]);
+
+  // Favoritos seguem a sessão: carrega ao entrar, limpa ao sair (não vaza para outra conta).
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (isSignedIn) reload();
+    else reset();
+  }, [isLoaded, isSignedIn, reload, reset]);
 
   if (!isLoaded) return null;
 
