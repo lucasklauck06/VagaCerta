@@ -13,6 +13,7 @@ app.use('/health', require('./routes/health'));
 app.use(clerkMiddleware());
 app.use('/me', requireAuth, require('./routes/me'));
 app.use('/parkings', requireAuth, require('./routes/parkings'));
+app.use('/geocode', requireAuth, require('./routes/geocode'));
 app.use('/favorites', requireAuth, require('./routes/favorites'));
 app.use((req, res) => res.status(404).json({ error: 'Rota não encontrada' }));
 app.use(require('./middleware/errorHandler'));
