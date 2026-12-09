@@ -74,21 +74,34 @@ Rodar no **SQL Editor** do Supabase, nesta ordem (todos podem ser rodados de nov
 
 Conferir em **Database → Publications → supabase_realtime** se a tabela `parkings` aparece (o script 001 já a adiciona).
 
-## Estacionamentos próximos — `GET /parkings`
+## Estacionamentos próximos e filtros — `GET /parkings`
 Protegida (`requireAuth`). Query params:
 
-| Param | Regra |
-|---|---|
-| `lat` | obrigatório, -90 a 90 |
-| `lng` | obrigatório, -180 a 180 |
-| `radius` | metros, opcional, padrão 5000, de 1 a 50000 |
+| Param | Tipo | Regra |
+|---|---|---|
+| `lat` | número | obrigatório, -90 a 90 |
+| `lng` | número | obrigatório, -180 a 180 |
+| `radius` | número (metros) | opcional, padrão `5000`, de `1` a `50000` (filtro de distância) |
+| `maxPrice` | número | opcional, `>= 0` (preço máximo por hora) |
+| `status` | `disponivel` \| `poucas_vagas` \| `lotado` | opcional, aceita repetição (`?status=disponivel&status=poucas_vagas`) ou vírgula (`?status=disponivel,poucas_vagas`) |
+| `openNow` | `true` \| `false` | opcional, filtra apenas estacionamentos abertos no momento (`parking_hours` no fuso `America/Sao_Paulo`, incluindo horários que atravessam a meia-noite e 24h) |
+| `sort` | `distance` \| `price` | opcional, padrão `distance` (`price` desempata pela menor distância) |
 
-Os filtros `maxPrice`, `status`, `openNow` e `sort` são do Vinicius (ver `tarefas Vinicius.md`). Param inválido responde `400`.
+Qualquer parâmetro inválido responde `400` com `{ "error": "..." }`.
 
-Resposta: lista do mais próximo para o mais distante, cada item com
+Resposta: lista de itens com
 `id, name, address, lat, lng, distanceM, pricePerHour, totalSpots, freeSpots, status, imageUrl`.
 
 **Status** (`lib/parkingStatus.js`, regra única do backend): `freeSpots == 0` → `lotado`; até 20% livres → `poucas_vagas`; senão `disponivel`. Testes: `npm test`.
+
+## Geocodificação de endereço — `GET /geocode` (Vinicius)
+Protegida (`requireAuth`). Consulta o **Nominatim (OpenStreetMap)** restrito ao Brasil (`countrycodes=br`), enviando `User-Agent` próprio (`NOMINATIM_USER_AGENT`), cache em memória (5 min) e fila de saída com intervalo mínimo de 1,1 s (nunca ultrapassa 1 requisição/s ao Nominatim), além de rate limit por IP.
+
+| Rota | Regra | Resposta |
+|---|---|---|
+| `GET /geocode?q=<termo>` | `q` obrigatório, de 3 a 200 caracteres (`400` se inválido) | Até 5 itens `[{ label, lat, lng }]` |
+
+Em falha ou timeout do Nominatim responde `502`/`504` controlado sem derrubar a API.
 
 ## Simulação de vagas
 Com `SIMULATE_SPOTS=true` no `.env`, o backend altera `free_spots` de 4 estacionamentos aleatórios (±1 a 5 vagas, sem passar de 0 nem do total) a cada `SIMULATE_INTERVAL_MS` (10000 a 30000 ms, padrão 15000). O app recebe as mudanças pelo Realtime do Supabase. **Ligue em só um computador do grupo** para não somar simulações.

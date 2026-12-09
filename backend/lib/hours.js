@@ -20,12 +20,14 @@ function localNow(date = new Date()) {
 }
 
 // hours: [{ weekday, opens_at: 'HH:MM[:SS]', closes_at }]
+// Convenção 24 h (002_parking_hours.sql): 00:00 -> 23:59 cobre os 1440 minutos do dia.
 function isOpenNow(hours, date = new Date()) {
     const { weekday, minute } = localNow(date);
     const yesterday = (weekday + 6) % 7;
     return hours.some((h) => {
         const open = toMin(h.opens_at);
-        const close = toMin(h.closes_at);
+        const rawClose = toMin(h.closes_at);
+        const close = open === 0 && rawClose === 1439 ? 1440 : rawClose;
         const overnight = close <= open;
         if (h.weekday === weekday) return overnight ? minute >= open : minute >= open && minute < close;
         // horário de ontem que atravessa a meia-noite ainda vale até `close` de hoje
@@ -56,6 +58,9 @@ if (require.main === module) {
     assert(isOpenNow(noite, at('2026-10-28T01:30:00'))); // quarta de madrugada, horário de terça
     assert(!isOpenNow(noite, at('2026-10-28T02:00:00')));
     assert(!isOpenNow(noite, at('2026-10-27T01:30:00'))); // terça de madrugada: segunda não tem registro
+    const full24h = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, opens_at: '00:00:00', closes_at: '23:59:00' }));
+    assert(isOpenNow(full24h, at('2026-10-27T00:00:00')));
+    assert(isOpenNow(full24h, at('2026-10-27T23:59:30'))); // último minuto do dia continua aberto em 24h
     assert(formatWeek(comercial)[0].closed);
     console.log('hours.js ok');
 }
