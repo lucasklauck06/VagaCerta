@@ -1,6 +1,14 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AddressSearchBar } from '@/components/address-search-bar';
@@ -60,7 +68,8 @@ export default function HomeScreen() {
   );
   const usingUserLocation = location.coords !== null;
 
-  const [mode, setMode] = useState<Mode>('map');
+  // Na Web o react-native-maps não renderiza mapa nativo, então abre direto na lista.
+  const [mode, setMode] = useState<Mode>(Platform.OS === 'web' ? 'list' : 'map');
   const [parkings, setParkings] = useState<ParkingSummary[]>([]);
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading');
   const [refreshing, setRefreshing] = useState(false);
@@ -290,7 +299,14 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Brand.background },
-  header: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12, gap: 4, zIndex: 10 },
+  header: {
+    paddingHorizontal: 20,
+    // Na Web, a barra de navegação de abas (app-tabs.web.tsx) fica fixa no topo.
+    paddingTop: Platform.OS === 'web' ? 76 : 8,
+    paddingBottom: 12,
+    gap: 4,
+    zIndex: 10,
+  },
   title: { fontSize: 26, fontWeight: '800', color: Brand.text, letterSpacing: -0.5 },
   subtitle: { fontSize: 14, color: Brand.textSecondary },
   toggle: {
