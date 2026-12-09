@@ -40,6 +40,8 @@ export const Brand = {
   warning: '#F59E0B',
   warningLight: '#FEF4E2',
   danger: '#EF4444',
+  dangerLight: '#FDECEC',
+  dangerDark: '#B91C1C', // texto vermelho com contraste AA sobre dangerLight
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;

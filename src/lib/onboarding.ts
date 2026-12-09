@@ -37,3 +37,7 @@ export function getNotificationPrefs(): NotificationPrefs {
 }
 export const setNotificationPrefs = (prefs: NotificationPrefs) =>
   write('notification_prefs', JSON.stringify(prefs));
+
+// Distância padrão da busca (Perfil > Preferências). 5 km se nunca foi escolhida.
+export const getDefaultRadius = () => Number(read('default_radius')) || 5000;
+export const setDefaultRadius = (meters: number) => write('default_radius', String(meters));

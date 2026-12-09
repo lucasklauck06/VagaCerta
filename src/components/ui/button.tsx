@@ -1,17 +1,20 @@
+import { Image } from 'expo-image';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { Pressable, StyleSheet, Text, type PressableProps } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type PressableProps } from 'react-native';
 
 import { Brand } from '@/constants/theme';
 
 type ButtonProps = Omit<PressableProps, 'children'> & {
   title: string;
-  /** primary = azul, secondary = cinza */
-  variant?: 'primary' | 'secondary';
+  /** primary = azul, secondary = cinza, danger = vermelho (ações destrutivas) */
+  variant?: 'primary' | 'secondary' | 'danger';
   icon?: SymbolViewProps['name'];
+  /** Logo colorido de marca (require de assets/images), num selo branco. */
+  logo?: number;
 };
 
-export function Button({ title, variant = 'primary', icon, style, ...rest }: ButtonProps) {
-  const textColor = variant === 'primary' ? Brand.white : Brand.textMuted;
+export function Button({ title, variant = 'primary', icon, logo, style, ...rest }: ButtonProps) {
+  const textColor = { primary: Brand.white, secondary: Brand.textMuted, danger: Brand.dangerDark }[variant];
 
   return (
     <Pressable
@@ -24,6 +27,11 @@ export function Button({ title, variant = 'primary', icon, style, ...rest }: But
       ]}
       {...rest}>
       {icon && <SymbolView name={icon} size={20} tintColor={textColor} />}
+      {logo !== undefined && (
+        <View style={styles.logoBadge}>
+          <Image source={logo} style={styles.logo} contentFit="contain" accessible={false} />
+        </View>
+      )}
       <Text style={[styles.title, { color: textColor }]}>{title}</Text>
     </Pressable>
   );
@@ -46,6 +54,18 @@ const styles = StyleSheet.create({
   secondary: {
     backgroundColor: Brand.inputBackground,
   },
+  danger: {
+    backgroundColor: Brand.dangerLight,
+  },
+  logoBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: Brand.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logo: { width: 22, height: 22 },
   pressed: {
     opacity: 0.85,
     transform: [{ scale: 0.98 }],

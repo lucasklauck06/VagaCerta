@@ -20,11 +20,11 @@ import { BottomTabInset, Brand } from '@/constants/theme';
 import { useParkingSearch } from '@/hooks/use-parking-search';
 import { useUserLocation } from '@/hooks/use-user-location';
 import {
-  DEFAULT_RADIUS_M,
   getNearbyParkings,
   SEED_CENTER,
   type ParkingSummary,
 } from '@/lib/parking-api';
+import { getDefaultRadius } from '@/lib/onboarding';
 import { parkingStatus } from '@/lib/parking-status';
 import { supabase } from '@/lib/supabase';
 
@@ -182,7 +182,7 @@ export default function HomeScreen() {
       : 'Perto da Av. Paulista · localização desativada';
 
   const emptyHint =
-    filters.radius < DEFAULT_RADIUS_M
+    filters.radius < getDefaultRadius()
       ? 'Tente aumentar a distância nos filtros ou buscar outra região.'
       : activeFilterCount > 0
         ? 'Tente remover alguns filtros ou aumentar a distância.'

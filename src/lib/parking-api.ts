@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { getDefaultRadius } from '@/lib/onboarding';
 import type { ParkingStatus } from '@/lib/parking-status';
 
 export type { ParkingStatus };
@@ -31,9 +32,19 @@ export const DEFAULT_PARKING_FILTERS: ParkingFilters = {
   sort: 'distance',
 };
 
+export const RADIUS_OPTIONS: { label: string; meters: number }[] = [
+  { label: '500 m', meters: 500 },
+  { label: '1 km', meters: 1000 },
+  { label: '2 km', meters: 2000 },
+  { label: '5 km', meters: 5000 },
+];
+
+// Filtros iniciais/limpos: respeitam a distância padrão escolhida no Perfil.
+export const defaultFilters = (): ParkingFilters => ({ ...DEFAULT_PARKING_FILTERS, radius: getDefaultRadius() });
+
 export function countActiveFilters(filters: ParkingFilters): number {
   let count = 0;
-  if (filters.radius !== DEFAULT_RADIUS_M) count += 1;
+  if (filters.radius !== getDefaultRadius()) count += 1;
   if (filters.maxPrice !== null) count += 1;
   if (filters.statuses.length > 0) count += 1;
   if (filters.openNow) count += 1;

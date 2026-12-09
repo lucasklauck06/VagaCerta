@@ -154,14 +154,14 @@ export default function ParkingScreen() {
         <Text style={styles.section}>Como chegar</Text>
         <Button
           title="Google Maps"
-          icon="map"
+          logo={require('@/assets/images/google-maps.svg')}
           accessibilityLabel={`Abrir rota até ${parking.name} no Google Maps`}
           onPress={() => open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`)}
         />
         <Button
           title="Waze"
           variant="secondary"
-          icon="location"
+          logo={require('@/assets/images/waze.svg')}
           accessibilityLabel={`Abrir rota até ${parking.name} no Waze`}
           onPress={() => open(`https://waze.com/ul?ll=${lat},${lng}&navigate=yes`)}
         />

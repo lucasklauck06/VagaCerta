@@ -7,6 +7,7 @@ import { useColorScheme } from 'react-native';
 
 import { SplashOverlay } from '@/components/splash-overlay';
 import { FavoritesProvider, useFavorites } from '@/hooks/use-favorites';
+import { ParkingSearchProvider } from '@/hooks/use-parking-search';
 import { hasOnboarded, shouldRemember } from '@/lib/onboarding';
 
 SplashScreen.preventAutoHideAsync();
@@ -17,14 +18,19 @@ const publishableKey: string =
     throw new Error('Defina EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY no .env do app (veja .env.example).');
   })();
 
+// Telas abertas a partir do Perfil: cabeçalho nativo com botão voltar.
+const pushHeader = { headerShown: true, headerBackTitle: 'Perfil', headerShadowVisible: false } as const;
+
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
         <FavoritesProvider>
-          <SplashOverlay />
-          <RootStack />
+          <ParkingSearchProvider>
+            <SplashOverlay />
+            <RootStack />
+          </ParkingSearchProvider>
         </FavoritesProvider>
       </ThemeProvider>
     </ClerkProvider>
@@ -68,6 +74,9 @@ function RootStack() {
       </Stack.Protected>
       <Stack.Protected guard={!!isSignedIn}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="editar-perfil" options={{ ...pushHeader, title: 'Editar perfil' }} />
+        <Stack.Screen name="ajustes-notificacoes" options={{ ...pushHeader, title: 'Notificações' }} />
+        <Stack.Screen name="preferencias" options={{ ...pushHeader, title: 'Preferências' }} />
       </Stack.Protected>
     </Stack>
   );

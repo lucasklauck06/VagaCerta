@@ -17,7 +17,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Brand } from '@/constants/theme';
 import {
-  DEFAULT_PARKING_FILTERS,
+  defaultFilters,
+  RADIUS_OPTIONS,
   type ParkingFilters,
   type ParkingSort,
   type ParkingStatus,
@@ -29,13 +30,6 @@ type ParkingFiltersModalProps = {
   onApply: (next: ParkingFilters) => void;
   onClose: () => void;
 };
-
-const DISTANCE_OPTIONS: { label: string; meters: number }[] = [
-  { label: '500 m', meters: 500 },
-  { label: '1 km', meters: 1000 },
-  { label: '2 km', meters: 2000 },
-  { label: '5 km', meters: 5000 },
-];
 
 const QUICK_PRICES = [15, 20, 25];
 
@@ -100,13 +94,14 @@ export function ParkingFiltersModal({
   };
 
   const handleClear = () => {
-    setRadius(DEFAULT_PARKING_FILTERS.radius);
+    const cleared = defaultFilters();
+    setRadius(cleared.radius);
     setPriceText('');
     setPriceError(null);
     setStatuses([]);
     setOpenNow(false);
     setSort('distance');
-    onApply(DEFAULT_PARKING_FILTERS);
+    onApply(cleared);
     onClose();
   };
 
@@ -153,7 +148,7 @@ export function ParkingFiltersModal({
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Distância máxima</Text>
               <View style={styles.chipRow}>
-                {DISTANCE_OPTIONS.map((opt) => {
+                {RADIUS_OPTIONS.map((opt) => {
                   const selected = radius === opt.meters;
                   return (
                     <Pressable

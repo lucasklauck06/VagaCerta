@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 
 import {
   countActiveFilters,
-  DEFAULT_PARKING_FILTERS,
+  defaultFilters,
   type GeocodeSuggestion,
   type ParkingFilters,
 } from '@/lib/parking-api';
@@ -21,10 +21,10 @@ const ParkingSearchContext = createContext<ParkingSearchContextValue | null>(nul
 
 export function ParkingSearchProvider({ children }: { children: ReactNode }) {
   const [destination, setDestination] = useState<GeocodeSuggestion | null>(null);
-  const [filters, setFilters] = useState<ParkingFilters>(DEFAULT_PARKING_FILTERS);
+  const [filters, setFilters] = useState<ParkingFilters>(defaultFilters);
 
   const clearDestination = useCallback(() => setDestination(null), []);
-  const resetFilters = useCallback(() => setFilters(DEFAULT_PARKING_FILTERS), []);
+  const resetFilters = useCallback(() => setFilters(defaultFilters()), []);
   const activeFilterCount = useMemo(() => countActiveFilters(filters), [filters]);
 
   const value = useMemo<ParkingSearchContextValue>(

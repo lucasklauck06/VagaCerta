@@ -1,50 +1,16 @@
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { router } from 'expo-router';
-import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
+import { NOTIFICATION_OPTIONS as OPTIONS } from '@/constants/notification-options';
 import { Brand } from '@/constants/theme';
 import { getNotificationPrefs, setNotificationPrefs } from '@/lib/onboarding';
 
-type Option = {
-  key: 'vagas' | 'lembretes' | 'ofertas';
-  title: string;
-  description: string;
-  icon: SymbolViewProps['name'];
-  color: string;
-  background: string;
-};
-
-const OPTIONS: Option[] = [
-  {
-    key: 'vagas',
-    title: 'Vagas disponíveis',
-    description: 'Avise quando surgir uma vaga nos locais salvos',
-    icon: { ios: 'car', android: 'directions_car', web: 'directions_car' },
-    color: Brand.success,
-    background: Brand.successLight,
-  },
-  {
-    key: 'lembretes',
-    title: 'Lembretes de estacionamento',
-    description: 'Receba alertas antes do tempo contratado acabar',
-    icon: { ios: 'clock', android: 'schedule', web: 'schedule' },
-    color: Brand.primary,
-    background: Brand.primaryLight,
-  },
-  {
-    key: 'ofertas',
-    title: 'Ofertas e novidades',
-    description: 'Promoções de estacionamentos perto de você',
-    icon: { ios: 'bell', android: 'notifications', web: 'notifications' },
-    color: Brand.warning,
-    background: Brand.warningLight,
-  },
-];
 
 export default function NotificationsPermissionScreen() {
   const [enabled, setEnabled] = useState(getNotificationPrefs);
