@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Keyboard, Platform } from 'react-native';
 
+import { useMicPermission } from '@/hooks/use-mic-permission';
 import { getSpeechRecognitionModule, speechErrorMessage } from '@/lib/speech-recognition';
 
 export type VoiceFeedback = {
@@ -17,6 +18,7 @@ type UseVoiceSearchOptions = {
 export function useVoiceSearch({ onTranscript }: UseVoiceSearchOptions) {
   const [listening, setListening] = useState(false);
   const [feedback, setFeedback] = useState<VoiceFeedback | null>(null);
+  const micPermission = useMicPermission();
 
   const onTranscriptRef = useRef(onTranscript);
   useEffect(() => {
@@ -140,6 +142,33 @@ export function useVoiceSearch({ onTranscript }: UseVoiceSearchOptions) {
     }
 
     setFeedback(null);
+
+    // Permissão de microfone compartilhada com o onboarding (hook do Lucas, RF17).
+    if (Platform.OS !== 'web' && micPermission.status !== 'granted') {
+      if (micPermission.status === 'denied' && !micPermission.canAskAgain) {
+        setFeedback({
+          message: 'Permissão de microfone bloqueada. Habilite nas configurações ou digite.',
+          showSettingsAction: true,
+        });
+        return;
+      }
+      try {
+        const granted = await micPermission.request();
+        if (!granted) {
+          setFeedback({
+            message: 'Sem acesso ao microfone. A busca por texto continua disponível.',
+            showSettingsAction: !micPermission.canAskAgain,
+          });
+          return;
+        }
+      } catch {
+        setFeedback({
+          message: 'Não foi possível verificar a permissão do microfone. Busque digitando.',
+        });
+        return;
+      }
+    }
+
     const mod = getSpeechRecognitionModule();
 
     if (!mod) {
@@ -159,27 +188,17 @@ export function useVoiceSearch({ onTranscript }: UseVoiceSearchOptions) {
 
     if (Platform.OS !== 'web') {
       try {
-        const current = await mod.getPermissionsAsync();
-        if (!current.granted) {
-          if (current.status === 'denied' && !current.canAskAgain) {
-            setFeedback({
-              message: 'Permissão de microfone bloqueada. Habilite nas configurações ou digite.',
-              showSettingsAction: true,
-            });
-            return;
-          }
-          const requested = await mod.requestPermissionsAsync();
-          if (!requested.granted) {
-            setFeedback({
-              message: 'Sem acesso ao microfone. A busca por texto continua disponível.',
-              showSettingsAction: !requested.canAskAgain,
-            });
-            return;
-          }
+        const speechPerm = await mod.requestPermissionsAsync();
+        if (!speechPerm.granted) {
+          setFeedback({
+            message: 'Sem acesso ao reconhecimento de voz. A busca por texto continua disponível.',
+            showSettingsAction: !speechPerm.canAskAgain,
+          });
+          return;
         }
       } catch {
         setFeedback({
-          message: 'Não foi possível verificar a permissão do microfone. Busque digitando.',
+          message: 'Não foi possível autorizar o reconhecimento de voz. Busque digitando.',
         });
         return;
       }
@@ -205,7 +224,7 @@ export function useVoiceSearch({ onTranscript }: UseVoiceSearchOptions) {
         message: 'Não foi possível iniciar o reconhecimento de voz. Busque digitando.',
       });
     }
-  }, [listening, stopListening]);
+  }, [listening, micPermission, stopListening]);
 
   const dismissFeedback = useCallback(() => setFeedback(null), []);
 

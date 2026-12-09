@@ -1,3 +1,4 @@
+import { api } from '@/lib/api';
 import type { ParkingStatus } from '@/lib/parking-status';
 
 export type { ParkingStatus };
@@ -162,7 +163,7 @@ function normalizeFilters(input?: Partial<ParkingFilters> | number): Partial<Par
   return input ?? {};
 }
 
-// ponytail: fetch direto sem token; trocar por `api` de '@/lib/api' (Lucas) quando entrar na develop.
+// Chamadas autenticadas via `api` (anexa o token do Clerk; /parkings exige requireAuth).
 // Sem EXPO_PUBLIC_API_URL usa o mock, para a tela funcionar antes do backend.
 export async function getNearbyParkings(
   pos: LatLng,
@@ -201,18 +202,19 @@ export async function getNearbyParkings(
   if (f.openNow) params.set('openNow', 'true');
   if (f.sort && f.sort !== 'distance') params.set('sort', f.sort);
 
-  const res = await fetch(`${API_URL}/parkings?${params.toString()}`);
-  if (!res.ok) throw new Error(`Erro ${res.status}`);
-  return res.json();
+  return api<ParkingSummary[]>(`/parkings?${params.toString()}`);
 }
 
 export async function getParking(id: string, pos?: LatLng): Promise<ParkingDetail | null> {
   if (!API_URL) return { ...MOCK, id };
   const qs = pos ? `?lat=${pos.lat}&lng=${pos.lng}` : '';
-  const res = await fetch(`${API_URL}/parkings/${id}${qs}`);
-  if (res.status === 404 || res.status === 400) return null;
-  if (!res.ok) throw new Error(`Erro ${res.status}`);
-  return res.json();
+  try {
+    return await api<ParkingDetail>(`/parkings/${id}${qs}`);
+  } catch (e) {
+    const status = (e as { status?: number }).status;
+    if (status === 404 || status === 400) return null;
+    throw e;
+  }
 }
 
 // Cache e controle de <= 1 req/s no fallback direto (usado só quando EXPO_PUBLIC_API_URL não está definido).
@@ -227,9 +229,7 @@ export async function searchAddressSuggestions(
   if (trimmed.length < 3) return [];
 
   if (API_URL) {
-    const res = await fetch(`${API_URL}/geocode?q=${encodeURIComponent(trimmed)}`, { signal });
-    if (!res.ok) throw new Error(`Erro ${res.status}`);
-    return res.json();
+    return api<GeocodeSuggestion[]>(`/geocode?q=${encodeURIComponent(trimmed)}`, { signal });
   }
 
   const key = trimmed.toLowerCase();

@@ -1,22 +1,26 @@
-import { router } from 'expo-router';
+import { useAuth, useUser } from '@clerk/expo';
 
 import { useFavorites } from '@/hooks/use-favorites';
 
 export type CurrentUser = { name: string; email: string; imageUrl: string | null };
 
-// ponytail: o Clerk ainda não está na develop (está na dev-lucas). Quando entrar, trocar por
-//   const { user } = useUser(); const { signOut } = useAuth();
-// com name = user.fullName, email = user.primaryEmailAddress?.emailAddress, imageUrl = user.imageUrl.
-const PLACEHOLDER: CurrentUser = { name: 'Usuário VagaCerta', email: 'usuario@vagacerta.com', imageUrl: null };
-
+// Dados do usuário logado no Clerk. O _layout redireciona para o login ao sair (Stack.Protected).
 export function useCurrentUser() {
+  const { user } = useUser();
+  const { signOut: clerkSignOut } = useAuth();
   const { reset } = useFavorites();
 
-  const signOut = async () => {
-    // await clerkSignOut();
-    reset(); // limpa o estado de favoritos da sessão
-    router.replace('/');
+  const email = user?.primaryEmailAddress?.emailAddress ?? '';
+  const current: CurrentUser = {
+    name: user?.fullName || user?.firstName || email.split('@')[0] || 'Usuário VagaCerta',
+    email,
+    imageUrl: user?.hasImage ? user.imageUrl : null,
   };
 
-  return { user: PLACEHOLDER, signOut };
+  const signOut = async () => {
+    reset(); // limpa o estado de favoritos da sessão
+    await clerkSignOut();
+  };
+
+  return { user: current, signOut };
 }
